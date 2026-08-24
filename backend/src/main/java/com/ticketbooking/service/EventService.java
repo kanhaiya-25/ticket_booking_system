@@ -132,9 +132,15 @@ public class EventService {
 
     public Page<EventResponse> searchEvents(String search, String eventType, String city,
                                              String fromDate, String toDate, Pageable pageable) {
+        if (search != null && search.trim().isEmpty()) {
+            search = null;
+        }
+        if (city != null && city.trim().isEmpty()) {
+            city = null;
+        }
         EventType type = null;
-        if (eventType != null && !eventType.isEmpty()) {
-            try { type = EventType.valueOf(eventType.toUpperCase()); } catch (Exception ignored) {}
+        if (eventType != null && !eventType.trim().isEmpty()) {
+            try { type = EventType.valueOf(eventType.trim().toUpperCase()); } catch (Exception ignored) {}
         }
 
         java.time.LocalDate from = null;

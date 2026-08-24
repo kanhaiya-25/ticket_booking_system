@@ -23,9 +23,9 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     Page<Event> findByOrganiserId(Long organiserId, Pageable pageable);
 
     @Query("SELECT e FROM Event e WHERE e.status = :status " +
-           "AND (:search IS NULL OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "AND (CAST(:search AS string) IS NULL OR LOWER(e.title) LIKE CONCAT('%', LOWER(CAST(:search AS string)), '%')) " +
            "AND (:eventType IS NULL OR e.eventType = :eventType) " +
-           "AND (:city IS NULL OR LOWER(e.venue.city) LIKE LOWER(CONCAT('%', :city, '%'))) " +
+           "AND (CAST(:city AS string) IS NULL OR LOWER(e.venue.city) LIKE CONCAT('%', LOWER(CAST(:city AS string)), '%')) " +
            "AND (:fromDate IS NULL OR e.eventDate >= :fromDate) " +
            "AND (:toDate IS NULL OR e.eventDate <= :toDate)")
     Page<Event> searchEvents(

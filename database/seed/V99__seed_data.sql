@@ -7,19 +7,19 @@
 
 -- Admin: admin@example.com / Admin@123
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, active)
-VALUES ('admin@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'System', 'Admin', '+1234567890', 'ADMIN', true);
+VALUES ('admin@example.com', '$2a$10$7XlVrqBRohrn0rEqp8iJoOyfYlc8jcPUYH0p4/0KpFnhWLTGbvpOW', 'System', 'Admin', '+1234567890', 'ADMIN', true);
 
 -- Organiser: organiser@example.com / Organiser@123
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, active)
-VALUES ('organiser@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Event', 'Organiser', '+1234567891', 'ORGANISER', true);
+VALUES ('organiser@example.com', '$2a$10$.Tk.A/oTo1/K9UtU6U17/enRLYTFXTRzgqL8Q0LcdkA8fCVkiO2PG', 'Event', 'Organiser', '+1234567891', 'ORGANISER', true);
 
 -- Customer: customer@example.com / Customer@123
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, active)
-VALUES ('customer@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'John', 'Customer', '+1234567892', 'CUSTOMER', true);
+VALUES ('customer@example.com', '$2a$10$BNBg6PGIeEliMEhOdECmZ.sWdXVJio0rZu3svzWUq2vWVeReWvhEi', 'John', 'Customer', '+1234567892', 'CUSTOMER', true);
 
--- Additional customer for testing
+-- Additional customer for testing: customer2@example.com / Customer@123
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role, active)
-VALUES ('customer2@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Jane', 'Doe', '+1234567893', 'CUSTOMER', true);
+VALUES ('customer2@example.com', '$2a$10$BNBg6PGIeEliMEhOdECmZ.sWdXVJio0rZu3svzWUq2vWVeReWvhEi', 'Jane', 'Doe', '+1234567893', 'CUSTOMER', true);
 
 -- ============================================================
 -- VENUES

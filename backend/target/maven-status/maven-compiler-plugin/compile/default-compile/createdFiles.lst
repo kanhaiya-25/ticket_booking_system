@@ -56,6 +56,7 @@ com\ticketbooking\entity\SeatHold.class
 com\ticketbooking\repository\EmailLogRepository.class
 com\ticketbooking\entity\EventSeat.class
 com\ticketbooking\entity\Role.class
+com\ticketbooking\controller\VenueController.class
 com\ticketbooking\dto\VenueRequest.class
 com\ticketbooking\entity\SeatCategory.class
 com\ticketbooking\dto\SeatHoldResponse.class

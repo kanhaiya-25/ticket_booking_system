@@ -1,12 +1,11 @@
 import { useState, useEffect, createContext, useContext } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, Link } from 'react-router-dom'
 import axios from 'axios'
 import './index.css'
 
-// ==================== Config ====================
+// ==================== API Configuration ====================
 const API = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api' })
 
-// Attach JWT to all requests
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
@@ -16,7 +15,7 @@ API.interceptors.request.use((config) => {
 API.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !window.location.pathname.includes('/login')) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -33,7 +32,6 @@ function AuthProvider({ children }) {
     const saved = localStorage.getItem('user')
     return saved ? JSON.parse(saved) : null
   })
-  const [loading, setLoading] = useState(false)
 
   const login = async (email, password) => {
     const res = await API.post('/auth/login', { email, password })
@@ -60,7 +58,7 @@ function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, setLoading }}>
+    <AuthContext.Provider value={{ user, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )
@@ -70,11 +68,10 @@ function useAuth() {
   return useContext(AuthContext)
 }
 
-// ==================== Protected Route ====================
 function ProtectedRoute({ children, roles }) {
   const { user } = useAuth()
-  if (!user) return <Navigate to="/login" />
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" />
+  if (!user) return <Navigate to="/login" replace />
+  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />
   return children
 }
 
@@ -86,7 +83,7 @@ function Navbar() {
   return (
     <nav className="navbar">
       <div className="nav-container">
-        <Link to="/" className="nav-logo">
+        <Link to="/" className="nav-logo" onClick={() => setMenuOpen(false)}>
           <span className="logo-icon">🎫</span>
           <span className="logo-text">BookMyTicket</span>
         </Link>
@@ -94,23 +91,26 @@ function Navbar() {
           {menuOpen ? '✕' : '☰'}
         </button>
         <div className={`nav-links ${menuOpen ? 'open' : ''}`}>
-          <Link to="/events" onClick={() => setMenuOpen(false)}>Events</Link>
+          <Link to="/events" onClick={() => setMenuOpen(false)}>Browse Events</Link>
           {user ? (
             <>
               {user.role === 'CUSTOMER' && (
                 <>
                   <Link to="/bookings" onClick={() => setMenuOpen(false)}>My Bookings</Link>
-                  <Link to="/waitlist" onClick={() => setMenuOpen(false)}>Waitlist</Link>
+                  <Link to="/waitlist" onClick={() => setMenuOpen(false)}>My Waitlist</Link>
                 </>
               )}
               {(user.role === 'ORGANISER' || user.role === 'ADMIN') && (
-                <Link to="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
+                <>
+                  <Link to="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link>
+                  <Link to="/events/create" onClick={() => setMenuOpen(false)}>+ Create Event</Link>
+                </>
               )}
               {user.role === 'ADMIN' && (
-                <Link to="/admin" onClick={() => setMenuOpen(false)}>Admin</Link>
+                <Link to="/admin" onClick={() => setMenuOpen(false)}>Admin Panel</Link>
               )}
               <div className="nav-user">
-                <span className="user-name">{user.firstName}</span>
+                <span className="user-name">{user.firstName} {user.lastName}</span>
                 <span className="user-role">{user.role}</span>
                 <button className="btn-logout" onClick={() => { logout(); setMenuOpen(false) }}>Logout</button>
               </div>
@@ -134,7 +134,7 @@ function HomePage() {
 
   useEffect(() => {
     API.get('/events?size=6').then(res => {
-      setEvents(res.data.data.content || [])
+      setEvents(res.data?.data?.content || [])
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [])
@@ -147,27 +147,27 @@ function HomePage() {
             Book Your <span className="gradient-text">Perfect Seats</span>
           </h1>
           <p className="hero-subtitle">
-            Real-time seat selection for movies, concerts, and live events.
-            Secure your spots instantly with guaranteed availability.
+            Real-time seat selection for movies, concerts, and live shows.
+            Enjoy guaranteed seat holding during checkout and instant QR digital tickets.
           </p>
           <div className="hero-actions">
-            <Link to="/events" className="btn btn-primary btn-lg">Browse Events</Link>
+            <Link to="/events" className="btn btn-primary btn-lg">Explore Events</Link>
           </div>
           <div className="hero-stats">
             <div className="stat"><span className="stat-number">🎬</span><span>Movies</span></div>
             <div className="stat"><span className="stat-number">🎵</span><span>Concerts</span></div>
-            <div className="stat"><span className="stat-number">🎭</span><span>Events</span></div>
-            <div className="stat"><span className="stat-number">⚡</span><span>Real-time</span></div>
+            <div className="stat"><span className="stat-number">🎭</span><span>Live Shows</span></div>
+            <div className="stat"><span className="stat-number">⚡</span><span>Real-time Holds</span></div>
           </div>
         </div>
       </section>
 
       <section className="section">
-        <h2 className="section-title">Upcoming Events</h2>
+        <h2 className="section-title">Featured Events</h2>
         {loading ? <LoadingSpinner /> : (
           <div className="event-grid">
             {events.map(event => <EventCard key={event.id} event={event} />)}
-            {events.length === 0 && <p className="no-data">No events available yet.</p>}
+            {events.length === 0 && <p className="no-data">No upcoming events found.</p>}
           </div>
         )}
         <div className="section-cta">
@@ -176,27 +176,27 @@ function HomePage() {
       </section>
 
       <section className="features-section">
-        <h2 className="section-title">Why BookMyTicket?</h2>
+        <h2 className="section-title">Core Platform Architecture</h2>
         <div className="features-grid">
           <div className="feature-card">
             <span className="feature-icon">🔒</span>
-            <h3>Secure Seat Locking</h3>
-            <p>Your selected seats are held exclusively for you during checkout. No one else can grab them.</p>
+            <h3>Pessimistic Seat Locking</h3>
+            <p>Guarantees zero double-booking under concurrent traffic using PostgreSQL SELECT FOR UPDATE locks.</p>
           </div>
           <div className="feature-card">
-            <span className="feature-icon">⚡</span>
-            <h3>Real-Time Updates</h3>
-            <p>See seat availability change live. WebSocket-powered instant updates across all browsers.</p>
+            <span className="feature-icon">⏱️</span>
+            <h3>TTL Expiration Engine</h3>
+            <p>Held seats automatically release after 10 minutes if unpaid, making them instantly available to other fans.</p>
           </div>
           <div className="feature-card">
             <span className="feature-icon">📱</span>
-            <h3>QR Code Tickets</h3>
-            <p>Get instant digital tickets with QR codes. No printing needed — just scan and enter.</p>
+            <h3>Instant QR Entry Pass</h3>
+            <p>Every confirmed booking generates a secure, scannable QR ticket stored digitally.</p>
           </div>
           <div className="feature-card">
             <span className="feature-icon">📋</span>
-            <h3>Smart Waitlist</h3>
-            <p>Sold out? Join the waitlist and get automatically notified when seats become available.</p>
+            <h3>FIFO Auto-Waitlist</h3>
+            <p>Sold out? Join the category waitlist. Released seats are automatically offered to the next fan in line.</p>
           </div>
         </div>
       </section>
@@ -223,7 +223,7 @@ function EventCard({ event }) {
       <div className="event-card-info">
         <h3 className="event-card-title">{event.title}</h3>
         <div className="event-card-meta">
-          <span>📅 {new Date(event.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span>📅 {event.eventDate ? new Date(event.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
           <span>🕐 {event.startTime?.substring(0, 5)}</span>
         </div>
         {event.venue && (
@@ -240,7 +240,7 @@ function EventCard({ event }) {
   )
 }
 
-// ==================== Events Page ====================
+// ==================== Events List Page ====================
 function EventsPage() {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
@@ -269,12 +269,12 @@ function EventsPage() {
 
   return (
     <div className="page-container">
-      <h1 className="page-title">Discover Events</h1>
+      <h1 className="page-title">Discover Events & Shows</h1>
       <div className="filters">
         <div className="search-bar">
           <input
             type="text"
-            placeholder="Search events..."
+            placeholder="Search by movie, artist, or event name..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && loadEvents()}
@@ -288,7 +288,7 @@ function EventsPage() {
               className={`chip ${eventType === type ? 'active' : ''}`}
               onClick={() => { setEventType(type); setPage(0) }}
             >
-              {type || 'All'}
+              {type || 'All Categories'}
             </button>
           ))}
         </div>
@@ -297,7 +297,7 @@ function EventsPage() {
         <>
           <div className="event-grid">
             {events.map(event => <EventCard key={event.id} event={event} />)}
-            {events.length === 0 && <p className="no-data">No events found.</p>}
+            {events.length === 0 && <p className="no-data">No events found matching your search.</p>}
           </div>
           {totalPages > 1 && (
             <div className="pagination">
@@ -312,11 +312,183 @@ function EventsPage() {
   )
 }
 
+// ==================== Create Event Page ====================
+function CreateEventPage() {
+  const navigate = useNavigate()
+  const [venues, setVenues] = useState([])
+  const [selectedVenue, setSelectedVenue] = useState(null)
+  const [venueCategories, setVenueCategories] = useState([])
+  const [pricing, setPricing] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    eventType: 'MOVIE',
+    posterUrl: '',
+    eventDate: '',
+    startTime: '19:00',
+    endTime: '22:00',
+    venueId: ''
+  })
+
+  useEffect(() => {
+    API.get('/venues').then(res => {
+      const list = res.data?.data || []
+      setVenues(list)
+      if (list.length > 0) {
+        setForm(f => ({ ...f, venueId: list[0].id }))
+      }
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!form.venueId) return
+    const v = venues.find(item => item.id.toString() === form.venueId.toString())
+    setSelectedVenue(v)
+
+    API.get(`/venues/${form.venueId}/categories`).then(res => {
+      const cats = res.data?.data || []
+      setVenueCategories(cats)
+      const initialPricing = {}
+      cats.forEach(c => { initialPricing[c.id] = 150 })
+      setPricing(initialPricing)
+    }).catch(() => {})
+  }, [form.venueId, venues])
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.venueId) {
+      setError('Please select a venue')
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const payload = {
+        title: form.title,
+        description: form.description,
+        eventType: form.eventType,
+        posterUrl: form.posterUrl,
+        eventDate: form.eventDate,
+        startTime: form.startTime.length === 5 ? form.startTime + ':00' : form.startTime,
+        endTime: form.endTime ? (form.endTime.length === 5 ? form.endTime + ':00' : form.endTime) : null,
+        venueId: parseInt(form.venueId),
+        categoryPricing: pricing
+      }
+      const res = await API.post('/events', payload)
+      navigate(`/events/${res.data.data.id}`)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create event')
+    }
+    setLoading(false)
+  }
+
+  return (
+    <div className="page-container">
+      <div className="auth-card" style={{ maxWidth: '650px', margin: '0 auto' }}>
+        <h1>Create New Event</h1>
+        <p className="auth-subtitle">Publish a movie, concert, or show with custom seat pricing</p>
+        {error && <div className="alert alert-error">{error}</div>}
+
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label>Event Title</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Inception 10th Anniversary Screening"
+              value={form.title}
+              onChange={e => setForm({ ...form, title: e.target.value })}
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Event Type</label>
+              <select value={form.eventType} onChange={e => setForm({ ...form, eventType: e.target.value })}>
+                <option value="MOVIE">Movie</option>
+                <option value="CONCERT">Concert</option>
+                <option value="OTHER">Other Event</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Select Venue</label>
+              <select value={form.venueId} onChange={e => setForm({ ...form, venueId: e.target.value })}>
+                {venues.map(v => (
+                  <option key={v.id} value={v.id}>{v.name} ({v.city}) - Capacity: {v.totalCapacity}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Event Date</label>
+              <input
+                type="date"
+                required
+                value={form.eventDate}
+                onChange={e => setForm({ ...form, eventDate: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label>Start Time</label>
+              <input
+                type="time"
+                required
+                value={form.startTime}
+                onChange={e => setForm({ ...form, startTime: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Description</label>
+            <textarea
+              rows="3"
+              style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '10px', color: 'var(--text-primary)' }}
+              placeholder="Event highlights, age restrictions, directions..."
+              value={form.description}
+              onChange={e => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+
+          {venueCategories.length > 0 && (
+            <div style={{ marginTop: '16px', marginBottom: '20px' }}>
+              <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold' }}>Seat Category Pricing (₹)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
+                {venueCategories.map(cat => (
+                  <div key={cat.id} style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>{cat.name}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="10"
+                      value={pricing[cat.id] || 0}
+                      onChange={e => setPricing({ ...pricing, [cat.id]: parseFloat(e.target.value) || 0 })}
+                      style={{ width: '100%', padding: '6px', borderRadius: '4px', background: 'var(--bg-card)', color: '#fff', border: '1px solid var(--border)' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
+            {loading ? 'Publishing Event...' : '🚀 Publish Event & Inventory'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 // ==================== Event Detail + Seat Map ====================
 function EventDetailPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const eventId = window.location.pathname.split('/').pop()
+  const { id: eventId } = useParams()
   const [event, setEvent] = useState(null)
   const [seats, setSeats] = useState([])
   const [selectedSeats, setSelectedSeats] = useState([])
@@ -326,7 +498,7 @@ function EventDetailPage() {
   const [error, setError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
 
-  useEffect(() => {
+  const fetchEventData = () => {
     Promise.all([
       API.get(`/events/${eventId}`),
       API.get(`/events/${eventId}/seats`)
@@ -335,45 +507,23 @@ function EventDetailPage() {
       setSeats(seatsRes.data.data || [])
       setLoading(false)
     }).catch(() => setLoading(false))
-  }, [eventId])
+  }
 
-  // WebSocket for real-time seat updates
   useEffect(() => {
-    let stompClient = null
-    try {
-      const SockJS = window.SockJS || null
-      // Dynamic import for SockJS
-      import('sockjs-client/dist/sockjs.min.js').then(module => {
-        const sock = new module.default(
-          (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace('/api', '') + '/ws'
-        )
-        const { Client } = require('@stomp/stompjs')
-        // Simplified WebSocket - will use polling fallback
-      }).catch(() => {
-        // Fallback: poll seats every 5 seconds
-        const interval = setInterval(() => {
-          API.get(`/events/${eventId}/seats`).then(res => {
-            setSeats(res.data.data || [])
-          }).catch(() => {})
-        }, 5000)
-        return () => clearInterval(interval)
-      })
-    } catch {
-      // Polling fallback
-      const interval = setInterval(() => {
-        API.get(`/events/${eventId}/seats`).then(res => {
-          setSeats(res.data.data || [])
-        }).catch(() => {})
-      }, 5000)
-      return () => clearInterval(interval)
-    }
-
-    return () => {
-      if (stompClient) stompClient.deactivate()
-    }
+    fetchEventData()
   }, [eventId])
 
-  // Countdown timer for hold
+  // Real-time seat updates via 3-second polling
+  useEffect(() => {
+    const interval = setInterval(() => {
+      API.get(`/events/${eventId}/seats`).then(res => {
+        setSeats(res.data.data || [])
+      }).catch(() => {})
+    }, 3000)
+    return () => clearInterval(interval)
+  }, [eventId])
+
+  // Countdown timer for seat hold
   useEffect(() => {
     if (!holdResponse) return
     const expiresAt = new Date(holdResponse.expiresAt).getTime()
@@ -384,9 +534,8 @@ function EventDetailPage() {
         clearInterval(timer)
         setHoldResponse(null)
         setSelectedSeats([])
-        setError('Your seat reservation has expired. Please select seats again.')
-        // Refresh seats
-        API.get(`/events/${eventId}/seats`).then(res => setSeats(res.data.data || [])).catch(() => {})
+        setError('Your seat hold has expired. Please pick your seats again.')
+        fetchEventData()
       }
     }, 1000)
     return () => clearInterval(timer)
@@ -394,7 +543,7 @@ function EventDetailPage() {
 
   const toggleSeat = (seat) => {
     if (seat.status !== 'AVAILABLE') return
-    if (holdResponse) return // Can't change selection while hold active
+    if (holdResponse) return
     setSelectedSeats(prev =>
       prev.find(s => s.id === seat.id)
         ? prev.filter(s => s.id !== seat.id)
@@ -409,17 +558,16 @@ function EventDetailPage() {
     setError('')
     try {
       const res = await API.post(`/events/${eventId}/holds`, {
+        eventId: parseInt(eventId),
         eventSeatIds: selectedSeats.map(s => s.id)
       })
       setHoldResponse(res.data.data)
-      // Refresh seats to see HELD status
       const seatsRes = await API.get(`/events/${eventId}/seats`)
       setSeats(seatsRes.data.data || [])
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to hold seats')
       setSelectedSeats([])
-      // Refresh to get current state
-      API.get(`/events/${eventId}/seats`).then(res => setSeats(res.data.data || [])).catch(() => {})
+      fetchEventData()
     }
     setActionLoading(false)
   }
@@ -434,10 +582,10 @@ function EventDetailPage() {
       })
       navigate(`/bookings/${res.data.data.id}`)
     } catch (err) {
-      setError(err.response?.data?.message || 'Booking failed')
+      setError(err.response?.data?.message || 'Booking confirmation failed')
       setHoldResponse(null)
       setSelectedSeats([])
-      API.get(`/events/${eventId}/seats`).then(res => setSeats(res.data.data || [])).catch(() => {})
+      fetchEventData()
     }
     setActionLoading(false)
   }
@@ -448,13 +596,12 @@ function EventDetailPage() {
     } catch {}
     setHoldResponse(null)
     setSelectedSeats([])
-    API.get(`/events/${eventId}/seats`).then(res => setSeats(res.data.data || [])).catch(() => {})
+    fetchEventData()
   }
 
   if (loading) return <LoadingSpinner />
   if (!event) return <div className="page-container"><p>Event not found</p></div>
 
-  // Group seats by row
   const seatsByRow = {}
   seats.forEach(seat => {
     if (!seatsByRow[seat.rowLabel]) seatsByRow[seat.rowLabel] = []
@@ -462,7 +609,6 @@ function EventDetailPage() {
   })
   Object.values(seatsByRow).forEach(row => row.sort((a, b) => a.colNumber - b.colNumber))
 
-  // Category legend
   const categories = {}
   seats.forEach(s => {
     if (!categories[s.categoryId]) {
@@ -481,10 +627,10 @@ function EventDetailPage() {
             <h1 className="event-title">{event.title}</h1>
             {event.description && <p className="event-description">{event.description}</p>}
             <div className="event-info-grid">
-              <div>📅 {new Date(event.eventDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              <div>📅 {event.eventDate ? new Date(event.eventDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''}</div>
               <div>🕐 {event.startTime?.substring(0, 5)}{event.endTime ? ` - ${event.endTime.substring(0, 5)}` : ''}</div>
               {event.venue && <div>📍 {event.venue.name}, {event.venue.city}</div>}
-              <div>💺 {event.availableSeats} / {event.totalSeats} available</div>
+              <div>💺 {event.availableSeats} / {event.totalSeats} seats available</div>
             </div>
           </div>
         </div>
@@ -493,22 +639,21 @@ function EventDetailPage() {
 
         {/* Seat Map */}
         <div className="seat-map-container">
-          <h2 className="section-subtitle">Select Your Seats</h2>
+          <h2 className="section-subtitle">Choose Your Seats</h2>
 
           <div className="seat-legend">
             <div className="legend-item"><div className="seat-dot available"></div>Available</div>
             <div className="legend-item"><div className="seat-dot selected"></div>Selected</div>
-            <div className="legend-item"><div className="seat-dot held"></div>Held</div>
+            <div className="legend-item"><div className="seat-dot held"></div>Held (Checkout)</div>
             <div className="legend-item"><div className="seat-dot booked"></div>Booked</div>
-            <div className="legend-item"><div className="seat-dot offered"></div>Offered</div>
+            <div className="legend-item"><div className="seat-dot offered"></div>Waitlist Offer</div>
             <div className="legend-item"><div className="seat-dot blocked"></div>Blocked</div>
           </div>
 
-          {/* Category legend */}
           <div className="category-legend">
             {Object.entries(categories).map(([id, cat]) => (
               <div key={id} className="category-item">
-                <div className="category-color" style={{ background: cat.color || '#666' }}></div>
+                <div className="category-color" style={{ background: cat.color || '#6366f1' }}></div>
                 <span>{cat.name} — ₹{cat.price}</span>
               </div>
             ))}
@@ -516,7 +661,7 @@ function EventDetailPage() {
 
           <div className="screen-indicator">
             <div className="screen-bar"></div>
-            <span>SCREEN / STAGE</span>
+            <span>STAGE / SCREEN</span>
           </div>
 
           <div className="seat-map">
@@ -532,10 +677,10 @@ function EventDetailPage() {
                       <button
                         key={seat.id}
                         className={`seat ${seatClass}`}
-                        style={{ borderColor: seat.categoryColor || '#666' }}
+                        style={{ borderColor: seat.categoryColor || '#6366f1' }}
                         disabled={!isClickable}
                         onClick={() => toggleSeat(seat)}
-                        title={`${seat.label} - ${seat.categoryName} - ₹${seat.price} - ${seat.status}`}
+                        title={`${seat.label} - ${seat.categoryName} - ₹${seat.price} (${seat.status})`}
                       >
                         {seat.colNumber}
                       </button>
@@ -549,7 +694,7 @@ function EventDetailPage() {
           {seats.length === 0 && <p className="no-data">No seats configured for this event.</p>}
         </div>
 
-        {/* Selection Summary / Checkout */}
+        {/* Selection Summary / Checkout Action */}
         {(selectedSeats.length > 0 || holdResponse) && (
           <div className="checkout-panel">
             {holdResponse ? (
@@ -559,23 +704,23 @@ function EventDetailPage() {
                   <span className="timer-text">
                     {Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')}
                   </span>
-                  <span className="timer-label">remaining to complete booking</span>
+                  <span className="timer-label">remaining to complete your purchase</span>
                 </div>
                 <div className="checkout-summary">
                   <div className="summary-seats">
                     {selectedSeats.map(s => (
-                      <span key={s.id} className="seat-chip">{s.label} • ₹{s.price}</span>
+                      <span key={s.id} className="seat-chip">{s.label} ({s.categoryName}) • ₹{s.price}</span>
                     ))}
                   </div>
                   <div className="summary-total">
-                    <span>Total</span>
+                    <span>Total Amount</span>
                     <span className="total-price">₹{totalPrice.toFixed(2)}</span>
                   </div>
                 </div>
                 <div className="checkout-actions">
-                  <button className="btn btn-outline" onClick={releaseHold}>Cancel</button>
+                  <button className="btn btn-outline" onClick={releaseHold}>Cancel Selection</button>
                   <button className="btn btn-primary btn-lg" onClick={confirmBooking} disabled={actionLoading}>
-                    {actionLoading ? 'Confirming...' : 'Confirm Booking'}
+                    {actionLoading ? 'Confirming...' : '💳 Confirm Booking'}
                   </button>
                 </div>
               </>
@@ -584,7 +729,7 @@ function EventDetailPage() {
                 <div className="checkout-summary">
                   <div className="summary-seats">
                     {selectedSeats.map(s => (
-                      <span key={s.id} className="seat-chip">{s.label} • ₹{s.price}</span>
+                      <span key={s.id} className="seat-chip">{s.label} ({s.categoryName}) • ₹{s.price}</span>
                     ))}
                   </div>
                   <div className="summary-total">
@@ -593,7 +738,7 @@ function EventDetailPage() {
                   </div>
                 </div>
                 <button className="btn btn-primary btn-lg" onClick={holdSeats} disabled={actionLoading}>
-                  {actionLoading ? 'Reserving...' : 'Reserve Seats'}
+                  {actionLoading ? 'Holding Seats...' : '🔒 Reserve & Proceed to Pay'}
                 </button>
               </>
             )}
@@ -613,12 +758,15 @@ function EventDetailPage() {
 function WaitlistSection({ eventId, categories }) {
   const [joined, setJoined] = useState({})
   const [error, setError] = useState('')
+  const [msg, setMsg] = useState('')
 
   const joinWaitlist = async (categoryId) => {
     setError('')
+    setMsg('')
     try {
-      await API.post(`/events/${eventId}/waitlist`, { categoryId })
+      const res = await API.post(`/events/${eventId}/waitlist`, { categoryId })
       setJoined(prev => ({ ...prev, [categoryId]: true }))
+      setMsg(`Joined waitlist at position #${res.data?.data?.position || 1}!`)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to join waitlist')
     }
@@ -629,15 +777,16 @@ function WaitlistSection({ eventId, categories }) {
 
   return (
     <div className="waitlist-section">
-      <h3>🔔 Join Waitlist</h3>
-      <p>These categories are sold out. Join the waitlist to be notified when a seat becomes available.</p>
+      <h3>🔔 Sold Out? Join the Queue</h3>
+      <p>Select your preferred category. If any ticket is cancelled or released, you will be auto-assigned next in line.</p>
       {error && <div className="alert alert-error">{error}</div>}
+      {msg && <div className="alert alert-success">{msg}</div>}
       <div className="waitlist-categories">
         {soldOutCategories.map(cat => (
           <div key={cat.id} className="waitlist-category">
             <span>{cat.name} — ₹{cat.price}</span>
             {joined[cat.id] ? (
-              <span className="badge badge-success">✓ Joined</span>
+              <span className="badge badge-success">✓ Queued</span>
             ) : (
               <button className="btn btn-sm btn-outline" onClick={() => joinWaitlist(cat.id)}>
                 Join Waitlist
@@ -654,8 +803,8 @@ function WaitlistSection({ eventId, categories }) {
 function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('customer@example.com')
+  const [password, setPassword] = useState('Customer@123')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -667,7 +816,7 @@ function LoginPage() {
       const data = await login(email, password)
       navigate(data.role === 'CUSTOMER' ? '/events' : '/dashboard')
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed')
+      setError(err.response?.data?.message || 'Invalid email or password')
     }
     setLoading(false)
   }
@@ -676,11 +825,11 @@ function LoginPage() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>Welcome Back</h1>
-        <p className="auth-subtitle">Sign in to your account</p>
+        <p className="auth-subtitle">Sign in to book tickets or manage events</p>
         {error && <div className="alert alert-error">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Email</label>
+            <label>Email Address</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
           <div className="form-group">
@@ -695,10 +844,10 @@ function LoginPage() {
           Don't have an account? <Link to="/register">Sign up</Link>
         </p>
         <div className="demo-credentials">
-          <p><strong>Demo Accounts:</strong></p>
-          <p>Customer: john@example.com / password123</p>
-          <p>Organiser: organiser@example.com / password123</p>
-          <p>Admin: admin@example.com / password123</p>
+          <p><strong>Demo Seed Accounts:</strong></p>
+          <p>👤 <strong>Customer:</strong> customer@example.com / Customer@123</p>
+          <p>🎪 <strong>Organiser:</strong> organiser@example.com / Organiser@123</p>
+          <p>🛡️ <strong>Admin:</strong> admin@example.com / Admin@123</p>
         </div>
       </div>
     </div>
@@ -743,7 +892,7 @@ function RegisterPage() {
             </div>
           </div>
           <div className="form-group">
-            <label>Email</label>
+            <label>Email Address</label>
             <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} required />
           </div>
           <div className="form-group">
@@ -751,10 +900,10 @@ function RegisterPage() {
             <input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} required minLength={6} />
           </div>
           <div className="form-group">
-            <label>I am a</label>
+            <label>Role</label>
             <select value={form.role} onChange={e => setForm({...form, role: e.target.value})}>
-              <option value="CUSTOMER">Customer</option>
-              <option value="ORGANISER">Event Organiser</option>
+              <option value="CUSTOMER">Customer (Book & Attend Events)</option>
+              <option value="ORGANISER">Organiser (Create & Manage Shows)</option>
             </select>
           </div>
           <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
@@ -767,15 +916,14 @@ function RegisterPage() {
   )
 }
 
-// ==================== Booking Pages ====================
+// ==================== Bookings History Page ====================
 function BookingsPage() {
-  const { user } = useAuth()
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     API.get('/bookings').then(res => {
-      setBookings(res.data.data.content || [])
+      setBookings(res.data?.data?.content || [])
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [])
@@ -784,12 +932,12 @@ function BookingsPage() {
 
   return (
     <div className="page-container">
-      <h1 className="page-title">My Bookings</h1>
+      <h1 className="page-title">My Tickets & Bookings</h1>
       {bookings.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon">🎫</span>
           <h3>No bookings yet</h3>
-          <p>Browse events and book your first tickets!</p>
+          <p>Check out the latest movies and concerts to get your tickets!</p>
           <Link to="/events" className="btn btn-primary">Browse Events</Link>
         </div>
       ) : (
@@ -799,9 +947,9 @@ function BookingsPage() {
               <div className="booking-info">
                 <h3>{booking.event?.title}</h3>
                 <div className="booking-meta">
-                  <span>📅 {booking.event?.eventDate && new Date(booking.event.eventDate).toLocaleDateString()}</span>
+                  <span>📅 {booking.event?.eventDate ? new Date(booking.event.eventDate).toLocaleDateString() : ''}</span>
                   <span>📍 {booking.event?.venueName}</span>
-                  <span>Ref: {booking.reference}</span>
+                  <span>Ref: <strong>{booking.reference}</strong></span>
                 </div>
               </div>
               <div className="booking-right">
@@ -818,9 +966,9 @@ function BookingsPage() {
   )
 }
 
+// ==================== Booking Detail Page ====================
 function BookingDetailPage() {
-  const { user } = useAuth()
-  const bookingId = window.location.pathname.split('/').pop()
+  const { id: bookingId } = useParams()
   const [booking, setBooking] = useState(null)
   const [loading, setLoading] = useState(true)
   const [cancelling, setCancelling] = useState(false)
@@ -833,7 +981,7 @@ function BookingDetailPage() {
   }, [bookingId])
 
   const cancelBooking = async () => {
-    if (!confirm('Are you sure you want to cancel this booking?')) return
+    if (!confirm('Are you sure you want to cancel this booking? The seats will be immediately released to the waitlist.')) return
     setCancelling(true)
     try {
       const res = await API.post(`/bookings/${bookingId}/cancel`)
@@ -853,7 +1001,7 @@ function BookingDetailPage() {
         <div className="booking-detail-header">
           <div>
             <span className={`status-badge status-${booking.status?.toLowerCase()}`}>{booking.status}</span>
-            <h1>Booking {booking.reference}</h1>
+            <h1>Booking Ref: {booking.reference}</h1>
           </div>
           {booking.status === 'CONFIRMED' && (
             <button className="btn btn-danger" onClick={cancelBooking} disabled={cancelling}>
@@ -864,11 +1012,11 @@ function BookingDetailPage() {
 
         <div className="booking-detail-grid">
           <div className="detail-card">
-            <h3>Event Details</h3>
+            <h3>Event Information</h3>
             <div className="detail-rows">
-              <div><span>Event</span><span>{booking.event?.title}</span></div>
+              <div><span>Event Title</span><span><strong>{booking.event?.title}</strong></span></div>
               <div><span>Type</span><span>{booking.event?.eventType}</span></div>
-              <div><span>Date</span><span>{booking.event?.eventDate && new Date(booking.event.eventDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+              <div><span>Date</span><span>{booking.event?.eventDate ? new Date(booking.event.eventDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''}</span></div>
               <div><span>Time</span><span>{booking.event?.startTime?.substring(0, 5)}</span></div>
               <div><span>Venue</span><span>{booking.event?.venueName}, {booking.event?.venueCity}</span></div>
             </div>
@@ -879,23 +1027,23 @@ function BookingDetailPage() {
             <div className="detail-rows">
               {booking.seats?.map((seat, i) => (
                 <div key={i}>
-                  <span>{seat.seatLabel} ({seat.categoryName})</span>
+                  <span>Seat {seat.seatLabel} ({seat.categoryName})</span>
                   <span>₹{seat.pricePaid}</span>
                 </div>
               ))}
               <div className="total-row">
-                <span><strong>Total</strong></span>
-                <span><strong>₹{booking.totalAmount}</strong></span>
+                <span><strong>Total Paid</strong></span>
+                <span style={{ color: 'var(--primary-light)', fontSize: '18px' }}><strong>₹{booking.totalAmount}</strong></span>
               </div>
             </div>
           </div>
 
           {booking.qrCodeData && booking.status === 'CONFIRMED' && (
             <div className="detail-card qr-card">
-              <h3>Entry QR Code</h3>
-              <img src={booking.qrCodeData} alt="QR Code" className="qr-image" />
+              <h3>Digital QR Pass</h3>
+              <img src={booking.qrCodeData} alt="Ticket QR" className="qr-image" />
               <p className="qr-ref">{booking.reference}</p>
-              <p className="qr-hint">Show this QR code at the venue entrance</p>
+              <p className="qr-hint">Scan at the venue gate for instant admission</p>
             </div>
           )}
         </div>
@@ -914,17 +1062,21 @@ function WaitlistPage() {
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetchWaitlist = () => {
     API.get('/waitlist/my-entries').then(res => {
       setEntries(res.data.data || [])
       setLoading(false)
     }).catch(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    fetchWaitlist()
   }, [])
 
   const cancelEntry = async (entryId) => {
     try {
       await API.post(`/waitlist/${entryId}/cancel`)
-      setEntries(prev => prev.map(e => e.id === entryId ? { ...e, status: 'CANCELLED' } : e))
+      fetchWaitlist()
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to cancel')
     }
@@ -934,12 +1086,12 @@ function WaitlistPage() {
 
   return (
     <div className="page-container">
-      <h1 className="page-title">My Waitlist</h1>
+      <h1 className="page-title">My Event Waitlists</h1>
       {entries.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon">📋</span>
-          <h3>No waitlist entries</h3>
-          <p>You haven't joined any waitlists.</p>
+          <h3>No active waitlists</h3>
+          <p>When popular events sell out, you can queue up to claim cancelled seats.</p>
         </div>
       ) : (
         <div className="bookings-list">
@@ -948,23 +1100,23 @@ function WaitlistPage() {
               <div className="booking-info">
                 <h3>{entry.eventTitle}</h3>
                 <div className="booking-meta">
-                  <span>Category: {entry.categoryName}</span>
-                  {entry.status === 'WAITING' && <span>Position: #{entry.position}</span>}
+                  <span>Category: <strong>{entry.categoryName}</strong></span>
+                  {entry.status === 'WAITING' && <span>Queue Position: <strong>#{entry.position}</strong></span>}
                 </div>
                 {entry.offer && (
                   <div className="offer-info">
-                    <span>🎉 Seat {entry.offer.seatLabel} offered!</span>
+                    <span>🎉 <strong>Seat {entry.offer.seatLabel}</strong> is offered to you!</span>
                     <span>Expires: {new Date(entry.offer.expiresAt).toLocaleTimeString()}</span>
-                    <a href={`/waitlist/accept/${entry.offer.token}`} className="btn btn-primary btn-sm">
-                      Accept Offer
-                    </a>
+                    <Link to={`/waitlist/accept/${entry.offer.token}`} className="btn btn-primary btn-sm">
+                      Accept & Confirm
+                    </Link>
                   </div>
                 )}
               </div>
               <div className="booking-right">
                 <span className={`status-badge status-${entry.status?.toLowerCase()}`}>{entry.status}</span>
                 {(entry.status === 'WAITING' || entry.status === 'OFFERED') && (
-                  <button className="btn btn-sm btn-outline" onClick={() => cancelEntry(entry.id)}>Cancel</button>
+                  <button className="btn btn-sm btn-outline" onClick={() => cancelEntry(entry.id)}>Leave Queue</button>
                 )}
               </div>
             </div>
@@ -977,7 +1129,7 @@ function WaitlistPage() {
 
 // ==================== Waitlist Accept Page ====================
 function WaitlistAcceptPage() {
-  const token = window.location.pathname.split('/').pop()
+  const { token } = useParams()
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -987,7 +1139,7 @@ function WaitlistAcceptPage() {
       setResult(res.data)
       setLoading(false)
     }).catch(err => {
-      setError(err.response?.data?.message || 'Failed to accept offer')
+      setError(err.response?.data?.message || 'This offer is expired or already claimed.')
       setLoading(false)
     })
   }, [token])
@@ -1000,17 +1152,17 @@ function WaitlistAcceptPage() {
         {result?.success ? (
           <>
             <div className="success-icon">🎉</div>
-            <h1>Booking Confirmed!</h1>
-            <p>Your booking reference: <strong>{result.bookingReference}</strong></p>
+            <h1>Seat Offer Accepted!</h1>
+            <p>Your ticket reference: <strong>{result.bookingReference}</strong></p>
             <p>{result.message}</p>
-            <Link to="/bookings" className="btn btn-primary">View My Bookings</Link>
+            <Link to="/bookings" className="btn btn-primary btn-full">View My Bookings</Link>
           </>
         ) : (
           <>
             <div className="error-icon">❌</div>
             <h1>Offer Unavailable</h1>
             <p>{error}</p>
-            <Link to="/events" className="btn btn-primary">Browse Events</Link>
+            <Link to="/events" className="btn btn-primary btn-full">Explore Events</Link>
           </>
         )}
       </div>
@@ -1020,13 +1172,12 @@ function WaitlistAcceptPage() {
 
 // ==================== Organiser Dashboard ====================
 function DashboardPage() {
-  const { user } = useAuth()
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     API.get('/events/organiser/my-events').then(res => {
-      setEvents(res.data.data.content || [])
+      setEvents(res.data.data?.content || [])
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [])
@@ -1036,15 +1187,18 @@ function DashboardPage() {
   return (
     <div className="page-container">
       <div className="dashboard-header">
-        <h1 className="page-title">Organiser Dashboard</h1>
-        <Link to="/events/create" className="btn btn-primary">+ Create Event</Link>
+        <div>
+          <h1 className="page-title" style={{ marginBottom: '4px' }}>Organiser Console</h1>
+          <p style={{ color: 'var(--text-secondary)' }}>Manage your shows, monitor live seat occupancy & revenue</p>
+        </div>
+        <Link to="/events/create" className="btn btn-primary">+ Create New Event</Link>
       </div>
 
       {events.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon">🎪</span>
-          <h3>No events yet</h3>
-          <p>Create your first event to get started.</p>
+          <h3>No events hosted yet</h3>
+          <p>Create your first event, set category pricing, and start selling tickets.</p>
           <Link to="/events/create" className="btn btn-primary">Create Event</Link>
         </div>
       ) : (
@@ -1061,27 +1215,27 @@ function DashboardPage() {
                   <span className="de-stat-label">Total</span>
                 </div>
                 <div className="de-stat">
-                  <span className="de-stat-value">{event.bookedSeats}</span>
+                  <span className="de-stat-value" style={{ color: 'var(--danger)' }}>{event.bookedSeats}</span>
                   <span className="de-stat-label">Booked</span>
                 </div>
                 <div className="de-stat">
-                  <span className="de-stat-value">{event.availableSeats}</span>
+                  <span className="de-stat-value" style={{ color: 'var(--success)' }}>{event.availableSeats}</span>
                   <span className="de-stat-label">Available</span>
                 </div>
                 <div className="de-stat">
-                  <span className="de-stat-value">
-                    {event.totalSeats > 0 ? Math.round(event.bookedSeats / event.totalSeats * 100) : 0}%
+                  <span className="de-stat-value" style={{ color: 'var(--accent)' }}>
+                    {event.totalSeats > 0 ? Math.round((event.bookedSeats / event.totalSeats) * 100) : 0}%
                   </span>
                   <span className="de-stat-label">Occupancy</span>
                 </div>
               </div>
               <div className="de-meta">
-                <span>📅 {new Date(event.eventDate).toLocaleDateString()}</span>
+                <span>📅 {event.eventDate ? new Date(event.eventDate).toLocaleDateString() : ''}</span>
                 <span>📍 {event.venue?.name}</span>
               </div>
               <div className="de-actions">
-                <Link to={`/events/${event.id}`} className="btn btn-sm btn-outline">View</Link>
-                <Link to={`/events/${event.id}/stats`} className="btn btn-sm btn-outline">Stats</Link>
+                <Link to={`/events/${event.id}`} className="btn btn-sm btn-outline">Seat Map</Link>
+                <Link to={`/events/${event.id}/stats`} className="btn btn-sm btn-primary">Analytics</Link>
               </div>
             </div>
           ))}
@@ -1093,7 +1247,7 @@ function DashboardPage() {
 
 // ==================== Event Stats Page ====================
 function EventStatsPage() {
-  const eventId = window.location.pathname.split('/')[2]
+  const { id: eventId } = useParams()
   const [stats, setStats] = useState(null)
   const [event, setEvent] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -1114,43 +1268,43 @@ function EventStatsPage() {
 
   return (
     <div className="page-container">
-      <h1 className="page-title">Event Analytics — {event?.title}</h1>
+      <h1 className="page-title">Analytics — {event?.title}</h1>
       <div className="stats-grid">
         <div className="stat-card">
           <span className="stat-card-value">{stats.totalSeats}</span>
-          <span className="stat-card-label">Total Seats</span>
+          <span className="stat-card-label">Total Capacity</span>
         </div>
         <div className="stat-card stat-booked">
           <span className="stat-card-value">{stats.bookedSeats}</span>
-          <span className="stat-card-label">Booked</span>
+          <span className="stat-card-label">Booked Seats</span>
         </div>
         <div className="stat-card stat-available">
           <span className="stat-card-value">{stats.availableSeats}</span>
-          <span className="stat-card-label">Available</span>
+          <span className="stat-card-label">Available Seats</span>
         </div>
         <div className="stat-card stat-held">
           <span className="stat-card-value">{stats.heldSeats}</span>
-          <span className="stat-card-label">Held</span>
+          <span className="stat-card-label">Active Holds</span>
         </div>
         <div className="stat-card stat-occupancy">
           <span className="stat-card-value">{stats.occupancyPercentage?.toFixed(1)}%</span>
-          <span className="stat-card-label">Occupancy</span>
+          <span className="stat-card-label">Occupancy Rate</span>
         </div>
       </div>
       {stats.categories && (
-        <div className="category-stats">
+        <div className="category-stats" style={{ marginTop: '28px' }}>
           <h2>Category Breakdown</h2>
           <table className="data-table">
             <thead>
-              <tr><th>Category</th><th>Total</th><th>Booked</th><th>Available</th></tr>
+              <tr><th>Category</th><th>Total Seats</th><th>Booked</th><th>Available</th></tr>
             </thead>
             <tbody>
               {stats.categories.map(cat => (
                 <tr key={cat.categoryId}>
-                  <td>{cat.categoryName}</td>
+                  <td><strong>{cat.categoryName}</strong></td>
                   <td>{cat.total}</td>
-                  <td>{cat.booked}</td>
-                  <td>{cat.available}</td>
+                  <td style={{ color: 'var(--danger)' }}>{cat.booked}</td>
+                  <td style={{ color: 'var(--success)' }}>{cat.available}</td>
                 </tr>
               ))}
             </tbody>
@@ -1167,8 +1321,11 @@ function AdminPage() {
   const [users, setUsers] = useState([])
   const [tab, setTab] = useState('venues')
   const [loading, setLoading] = useState(true)
+  const [showVenueModal, setShowVenueModal] = useState(false)
+  const [newVenue, setNewVenue] = useState({ name: '', address: '', city: '' })
 
-  useEffect(() => {
+  const loadData = () => {
+    setLoading(true)
     if (tab === 'venues') {
       API.get('/admin/venues').then(res => {
         setVenues(res.data.data || [])
@@ -1180,37 +1337,100 @@ function AdminPage() {
         setLoading(false)
       }).catch(() => setLoading(false))
     }
+  }
+
+  useEffect(() => {
+    loadData()
   }, [tab])
+
+  const handleCreateVenue = async (e) => {
+    e.preventDefault()
+    try {
+      await API.post('/admin/venues', newVenue)
+      setShowVenueModal(false)
+      setNewVenue({ name: '', address: '', city: '' })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to create venue')
+    }
+  }
+
+  const toggleUser = async (userId, currentStatus) => {
+    try {
+      await API.put(`/admin/users/${userId}/status`, { active: !currentStatus })
+      loadData()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to update user status')
+    }
+  }
 
   return (
     <div className="page-container">
-      <h1 className="page-title">Admin Dashboard</h1>
-      <div className="tab-bar">
-        <button className={`tab ${tab === 'venues' ? 'active' : ''}`} onClick={() => setTab('venues')}>Venues</button>
-        <button className={`tab ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')}>Users</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h1 className="page-title" style={{ marginBottom: 0 }}>System Administration</h1>
+        {tab === 'venues' && (
+          <button className="btn btn-primary" onClick={() => setShowVenueModal(true)}>+ Add Venue</button>
+        )}
       </div>
+
+      <div className="tab-bar">
+        <button className={`tab ${tab === 'venues' ? 'active' : ''}`} onClick={() => setTab('venues')}>Venues & Layouts</button>
+        <button className={`tab ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')}>User Management</button>
+      </div>
+
+      {showVenueModal && (
+        <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border)', marginBottom: '24px' }}>
+          <h3>Add New Venue</h3>
+          <form onSubmit={handleCreateVenue} style={{ marginTop: '14px' }}>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Venue Name</label>
+                <input required value={newVenue.name} onChange={e => setNewVenue({ ...newVenue, name: e.target.value })} placeholder="e.g. Royal Arena" />
+              </div>
+              <div className="form-group">
+                <label>City</label>
+                <input required value={newVenue.city} onChange={e => setNewVenue({ ...newVenue, city: e.target.value })} placeholder="e.g. Mumbai" />
+              </div>
+            </div>
+            <div className="form-group">
+              <label>Address</label>
+              <input required value={newVenue.address} onChange={e => setNewVenue({ ...newVenue, address: e.target.value })} placeholder="e.g. 45 Marine Drive" />
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button type="submit" className="btn btn-primary">Create Venue</button>
+              <button type="button" className="btn btn-outline" onClick={() => setShowVenueModal(false)}>Cancel</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {loading ? <LoadingSpinner /> : tab === 'venues' ? (
         <div className="admin-list">
           {venues.map(venue => (
             <div key={venue.id} className="admin-card">
               <h3>{venue.name}</h3>
-              <p>{venue.address}, {venue.city}</p>
-              <p>Capacity: {venue.totalCapacity}</p>
+              <p>📍 {venue.address}, {venue.city}</p>
+              <p>💺 Total Capacity: <strong>{venue.totalCapacity} seats</strong></p>
             </div>
           ))}
         </div>
       ) : (
         <table className="data-table">
           <thead>
-            <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr>
           </thead>
           <tbody>
             {users.map(u => (
               <tr key={u.id}>
-                <td>{u.firstName} {u.lastName}</td>
+                <td><strong>{u.firstName} {u.lastName}</strong></td>
                 <td>{u.email}</td>
                 <td><span className={`role-badge role-${u.role?.toLowerCase()}`}>{u.role}</span></td>
-                <td><span className={u.active ? 'text-success' : 'text-danger'}>{u.active ? 'Active' : 'Inactive'}</span></td>
+                <td><span className={u.active ? 'text-success' : 'text-danger'}>{u.active ? 'Active' : 'Deactivated'}</span></td>
+                <td>
+                  <button className="btn btn-sm btn-outline" onClick={() => toggleUser(u.id, u.active)}>
+                    {u.active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1229,7 +1449,7 @@ function LoadingSpinner() {
   )
 }
 
-// ==================== App ====================
+// ==================== App Component ====================
 function App() {
   return (
     <BrowserRouter>
@@ -1239,6 +1459,7 @@ function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/create" element={<ProtectedRoute roles={['ORGANISER', 'ADMIN']}><CreateEventPage /></ProtectedRoute>} />
             <Route path="/events/:id" element={<EventDetailPage />} />
             <Route path="/events/:id/stats" element={<ProtectedRoute roles={['ORGANISER', 'ADMIN']}><EventStatsPage /></ProtectedRoute>} />
             <Route path="/login" element={<LoginPage />} />
@@ -1249,10 +1470,11 @@ function App() {
             <Route path="/waitlist/accept/:token" element={<WaitlistAcceptPage />} />
             <Route path="/dashboard" element={<ProtectedRoute roles={['ORGANISER', 'ADMIN']}><DashboardPage /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminPage /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
         <footer className="footer">
-          <p>© 2026 BookMyTicket — Secure Ticket Booking Platform</p>
+          <p>© 2026 BookMyTicket — Enterprise Concurrency Ticket Booking Platform</p>
         </footer>
       </AuthProvider>
     </BrowserRouter>

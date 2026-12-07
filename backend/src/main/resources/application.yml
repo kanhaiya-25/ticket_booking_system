@@ -4,8 +4,8 @@ server:
 spring:
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:5432/ticket_booking}
-    username: ${DATABASE_USERNAME:postgres}
-    password: ${DATABASE_PASSWORD:Kumar@12}
+    username: ${DATABASE_USERNAME:XXXXXXXXXXXXX}
+    password: ${DATABASE_PASSWORD:XXXXXXXXXXXXXX}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5
